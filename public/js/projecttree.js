@@ -10,18 +10,6 @@
 /* global CFG_GLPI */
 
 (() => {
-    const rootDoc = () => ((typeof CFG_GLPI !== 'undefined' && CFG_GLPI.root_doc) ? CFG_GLPI.root_doc : '');
-    const treeUrl = () => `${rootDoc()}/plugins/projecttree/front/projecttree.php`;
-    const isProjectList = /\/front\/project\.php$/.test(window.location.pathname);
-
-    // Tree view by default: the project list opened from the menu (no parameter)
-    // goes to the tree. Searches, filters, paging and the "List view" button
-    // (?projecttree=list) all carry parameters, so the list stays usable.
-    if (isProjectList && window.location.search === '') {
-        window.location.replace(treeUrl());
-        return;
-    }
-
     const STORAGE_PREFIX = 'glpi.projecttree.';
     const TREE = '[data-projecttree]';
 
@@ -262,14 +250,15 @@
 
     // "Tree view" button on GLPI's own project list
     const addListButton = () => {
-        if (!isProjectList || document.querySelector('.projecttree-list-button')) {
+        if (!/\/front\/project\.php$/.test(window.location.pathname) || document.querySelector('.projecttree-list-button')) {
             return;
         }
+        const rootDoc = (typeof CFG_GLPI !== 'undefined' && CFG_GLPI.root_doc) ? CFG_GLPI.root_doc : '';
         const spanish = (document.documentElement.lang || '').toLowerCase().startsWith('es');
 
         const link = document.createElement('a');
         link.className = 'btn btn-sm btn-outline-secondary projecttree-list-button';
-        link.href = treeUrl();
+        link.href = `${rootDoc}/plugins/projecttree/front/projecttree.php`;
         const icon = document.createElement('i');
         icon.className = 'ti ti-sitemap me-1';
         link.append(icon, document.createTextNode(spanish ? 'Vista en árbol' : 'Tree view'));

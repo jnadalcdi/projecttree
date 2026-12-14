@@ -166,8 +166,7 @@ final class ProjectTree extends CommonGLPI
             'compact'     => $options['compact'],
             'storage_key' => $options['storage_key'],
             'show_entity' => Session::isMultiEntitiesMode(),
-            // The parameter keeps the list from sending back to the tree (see projecttree.js)
-            'list_url'    => Project::getSearchURL() . '?projecttree=list',
+            'list_url'    => Project::getSearchURL(),
             'can_create'  => Project::canCreate(),
             'create_url'  => Project::getFormURL(),
             'title'       => self::getTypeName(),
