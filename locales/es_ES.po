@@ -1,7 +1,7 @@
 # Project Tree plugin for GLPI - Spanish translation
 msgid ""
 msgstr ""
-"Project-Id-Version: projecttree 0.3.0\n"
+"Project-Id-Version: projecttree 0.4.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -96,3 +96,27 @@ msgstr "Impreso el %s"
 
 msgid "Selection: %1$d of %2$d projects (search, hidden finished and folded branches as on screen)"
 msgstr "Selección: %1$d de %2$d proyectos (búsqueda, finalizados ocultos y ramas plegadas como en pantalla)"
+
+msgid "Drag onto another project to move it inside"
+msgstr "Arrastrar sobre otro proyecto para moverlo dentro"
+
+msgid "Drop here to make it a main project (without parent)"
+msgstr "Soltar aquí para convertirlo en proyecto principal (sin padre)"
+
+msgid "Move “%1$s” inside “%2$s”?"
+msgstr "¿Mover «%1$s» dentro de «%2$s»?"
+
+msgid "Make “%s” a main project (without parent)?"
+msgstr "¿Convertir «%s» en proyecto principal (sin padre)?"
+
+msgid "The change could not be saved."
+msgstr "No se ha podido guardar el cambio."
+
+msgid "You are not allowed to change this project."
+msgstr "No tiene permiso para modificar este proyecto."
+
+msgid "The new parent project is not valid."
+msgstr "El nuevo proyecto padre no es válido."
+
+msgid "A project cannot be moved inside one of its own subprojects."
+msgstr "Un proyecto no se puede mover dentro de uno de sus propios subproyectos."

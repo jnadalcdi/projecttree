@@ -7,6 +7,12 @@
 
 <div class="card projecttree {{ compact ? 'projecttree-compact' : '' }}"
      data-projecttree
+     {% if move_url is not empty %}
+        data-projecttree-move-url="{{ move_url }}"
+        data-projecttree-confirm-move="{{ __('Move “%1$s” inside “%2$s”?', 'projecttree') }}"
+        data-projecttree-confirm-root="{{ __('Make “%s” a main project (without parent)?', 'projecttree') }}"
+        data-projecttree-error="{{ __('The change could not be saved.', 'projecttree') }}"
+     {% endif %}
      {% if storage_key is not empty %}data-projecttree-storage="{{ storage_key }}"{% endif %}>
 
    <div class="card-header d-flex flex-wrap align-items-center gap-2">
@@ -78,6 +84,12 @@
       {% endif %}
    </div>
 
+   {% if move_url is not empty and rows is not empty %}
+      <div class="projecttree-root-drop d-none" data-projecttree-root-drop>
+         <i class="ti ti-arrow-bar-to-up me-2"></i>{{ __('Drop here to make it a main project (without parent)', 'projecttree') }}
+      </div>
+   {% endif %}
+
    {% if rows is empty %}
       <div class="card-body text-center text-muted py-5">
          <i class="ti ti-sitemap fs-1 d-block mb-2"></i>
@@ -113,6 +125,12 @@
                       class="{{ row.current ? 'projecttree-current' : '' }}">
                      <td class="projecttree-name">
                         <div class="projecttree-name-inner">
+                           {% if move_url is not empty %}
+                              <span class="projecttree-drag" draggable="true" data-projecttree-drag
+                                    title="{{ __('Drag onto another project to move it inside', 'projecttree') }}">
+                                 <i class="ti ti-grip-vertical"></i>
+                              </span>
+                           {% endif %}
                            {% if row.depth > 0 %}
                               {% for i in 1..row.depth %}<span class="projecttree-indent {{ loop.last ? 'projecttree-indent-last' : '' }}" aria-hidden="true"></span>{% endfor %}
                            {% endif %}

@@ -185,3 +185,52 @@ tr[data-finished="1"] .projecttree-link {
     border: 0;
     box-shadow: none;
 }
+
+/* Drag and drop */
+.projecttree-drag {
+    flex: 0 0 1.1rem;
+    margin-right: 0.15rem;
+    color: var(--tblr-secondary, #667382);
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 0.1s ease;
+}
+
+.projecttree-table tr:hover .projecttree-drag,
+.projecttree-drag:focus {
+    opacity: 1;
+}
+
+.projecttree-dragging > td {
+    opacity: 0.4;
+}
+
+.projecttree-is-dragging .projecttree-table tr[data-id] {
+    cursor: copy;
+}
+
+tr.projecttree-drop-target {
+    --tblr-table-bg: var(--tblr-primary-lt, #e9f0f9);
+    outline: 2px dashed var(--tblr-primary, #206bc4);
+    outline-offset: -2px;
+}
+
+.projecttree-root-drop {
+    margin: 0.5rem 1rem;
+    padding: 0.6rem;
+    text-align: center;
+    border: 2px dashed var(--tblr-border-color, #dce1e7);
+    border-radius: 0.4rem;
+    color: var(--tblr-secondary, #667382);
+}
+
+.projecttree-root-drop.projecttree-drop-target {
+    border-color: var(--tblr-primary, #206bc4);
+    background-color: var(--tblr-primary-lt, #e9f0f9);
+    color: var(--tblr-primary, #206bc4);
+}
+
+.projecttree-saving > td {
+    opacity: 0.4;
+    pointer-events: none;
+}

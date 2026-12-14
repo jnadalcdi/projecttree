@@ -174,10 +174,83 @@ final class ProjectTree extends CommonGLPI
             'show_entity' => Session::isMultiEntitiesMode(),
             'list_url'    => Project::getSearchURL(),
             'pdf_url'     => self::getSearchURL() . '?export=pdf',
+            // Drag and drop only for who may change projects (each move is checked again)
+            'move_url'    => Project::canUpdate() ? self::getAjaxUrl('move.php') : '',
             'can_create'  => Project::canCreate(),
             'create_url'  => Project::getFormURL(),
             'title'       => self::getTypeName(),
         ]);
+    }
+
+    /**
+     * URL of an AJAX endpoint of the plugin.
+     */
+    private static function getAjaxUrl(string $file): string
+    {
+        /** @var array<string, mixed> $CFG_GLPI */
+        global $CFG_GLPI;
+
+        return $CFG_GLPI['root_doc'] . '/plugins/projecttree/ajax/' . $file;
+    }
+
+    /**
+     * New parent of a project (drag and drop in the tree), through GLPI's
+     * own update: rights, history and notifications as in the form.
+     *
+     * @param int $parent_id 0 = no parent (main project)
+     * @return string|null error message, null when done
+     */
+    public static function moveProject(int $id, int $parent_id): ?string
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        $project = new Project();
+        if (
+            !$project->getFromDB($id)
+            || !$project->can($id, UPDATE)
+            || (int) $project->fields['is_deleted'] === 1
+            || (int) ($project->fields['is_template'] ?? 0) === 1
+        ) {
+            return __('You are not allowed to change this project.', 'projecttree');
+        }
+
+        if ($parent_id > 0) {
+            $parent = new Project();
+            if (
+                $parent_id === $id
+                || !$parent->getFromDB($parent_id)
+                || !$parent->can($parent_id, READ)
+                || (int) $parent->fields['is_deleted'] === 1
+                || (int) ($parent->fields['is_template'] ?? 0) === 1
+            ) {
+                return __('The new parent project is not valid.', 'projecttree');
+            }
+
+            // No loop: the project must not be an ancestor of its new parent
+            $current = $parent_id;
+            $seen    = [];
+            while ($current > 0 && !isset($seen[$current])) {
+                if ($current === $id) {
+                    return __('A project cannot be moved inside one of its own subprojects.', 'projecttree');
+                }
+                $seen[$current] = true;
+                $row            = $DB->request([
+                    'SELECT' => ['projects_id'],
+                    'FROM'   => Project::getTable(),
+                    'WHERE'  => ['id' => $current],
+                ])->current();
+                $current = (int) ($row['projects_id'] ?? 0);
+            }
+        }
+
+        if ((int) $project->fields['projects_id'] === $parent_id) {
+            return null; // already there
+        }
+
+        return $project->update(['id' => $id, 'projects_id' => $parent_id])
+            ? null
+            : __('The change could not be saved.', 'projecttree');
     }
 
     /**

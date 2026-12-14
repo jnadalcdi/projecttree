@@ -7,7 +7,7 @@
  * "Project tree" tab of a project is loaded by AJAX after this runs.
  */
 
-/* global CFG_GLPI */
+/* global $, CFG_GLPI */
 
 (() => {
     const STORAGE_PREFIX = 'glpi.projecttree.';
@@ -217,6 +217,148 @@
             render(tree);
             save(tree);
         }
+    });
+
+    // ---- Drag and drop: a project dropped on another one becomes its subproject ----
+    let drag = null; // { tree, row, invalid: Set of ids it cannot be dropped on }
+    let hoverTimer = null;
+    let hoverRow = null;
+
+    const projectName = (row) => row.querySelector('.projecttree-link')?.textContent.trim() ?? '';
+
+    const clearDropMarks = () => {
+        document.querySelectorAll('.projecttree-drop-target').forEach((el) => el.classList.remove('projecttree-drop-target'));
+    };
+
+    const stopHoverTimer = () => {
+        window.clearTimeout(hoverTimer);
+        hoverTimer = null;
+        hoverRow = null;
+    };
+
+    const endDrag = () => {
+        if (drag) {
+            drag.row.classList.remove('projecttree-dragging');
+            drag.tree.classList.remove('projecttree-is-dragging');
+            drag.tree.querySelector('[data-projecttree-root-drop]')?.classList.add('d-none');
+        }
+        clearDropMarks();
+        stopHoverTimer();
+        drag = null;
+    };
+
+    // Where the dragged project would go: { parent: id ('0' = main project), el } or null
+    const dropTargetOf = (event) => {
+        if (!drag) {
+            return null;
+        }
+        const el = event.target instanceof Element ? event.target : null;
+        const rootZone = el?.closest('[data-projecttree-root-drop]');
+        if (rootZone && rootZone.closest(TREE) === drag.tree) {
+            return drag.row.dataset.parent === '0' ? null : { parent: '0', el: rootZone };
+        }
+        const row = el?.closest('tr[data-id]');
+        if (!row || row.closest(TREE) !== drag.tree || drag.invalid.has(row.dataset.id) || row.dataset.id === drag.row.dataset.parent) {
+            return null;
+        }
+        return { parent: row.dataset.id, el: row, row };
+    };
+
+    const showError = (message) => {
+        if (typeof window.glpi_toast_error === 'function') {
+            window.glpi_toast_error(message);
+        } else {
+            window.alert(message);
+        }
+    };
+
+    document.addEventListener('dragstart', (event) => {
+        const handle = event.target instanceof Element ? event.target.closest('[data-projecttree-drag]') : null;
+        const row = handle?.closest('tr[data-id]');
+        const tree = row?.closest(TREE);
+        if (!row || !tree || !tree.dataset.projecttreeMoveUrl) {
+            return;
+        }
+        // Not on itself nor inside its own branch
+        drag = { tree, row, invalid: new Set([row.dataset.id, ...branchOf(row).map((child) => child.dataset.id)]) };
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', row.dataset.id);
+        try {
+            event.dataTransfer.setDragImage(row, 24, 16);
+        } catch (e) {
+            // Default drag image
+        }
+        row.classList.add('projecttree-dragging');
+        tree.classList.add('projecttree-is-dragging');
+        tree.querySelector('[data-projecttree-root-drop]')?.classList.toggle('d-none', row.dataset.parent === '0');
+    });
+
+    document.addEventListener('dragover', (event) => {
+        const target = dropTargetOf(event);
+        if (!target) {
+            if (drag) {
+                clearDropMarks();
+                stopHoverTimer();
+            }
+            return;
+        }
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        if (!target.el.classList.contains('projecttree-drop-target')) {
+            clearDropMarks();
+            target.el.classList.add('projecttree-drop-target');
+        }
+        // Resting on a closed project opens it, to reach its subprojects
+        if (target.row && target.row !== hoverRow) {
+            stopHoverTimer();
+            hoverRow = target.row;
+            if (target.row.dataset.children !== '0' && target.row.dataset.open !== '1') {
+                const { tree } = drag;
+                hoverTimer = window.setTimeout(() => {
+                    target.row.dataset.expanded = '1';
+                    render(tree);
+                    save(tree);
+                }, 700);
+            }
+        }
+    });
+
+    document.addEventListener('dragend', endDrag);
+
+    document.addEventListener('drop', (event) => {
+        const target = dropTargetOf(event);
+        if (!target) {
+            return;
+        }
+        event.preventDefault();
+        const { tree, row } = drag;
+        endDrag();
+
+        const name = projectName(row);
+        const question = target.parent === '0'
+            ? (tree.dataset.projecttreeConfirmRoot || '').replace('%s', name)
+            : (tree.dataset.projecttreeConfirmMove || '').replace('%1$s', name).replace('%2$s', projectName(target.row));
+        if (!window.confirm(question)) {
+            return;
+        }
+
+        row.classList.add('projecttree-saving');
+        $.ajax({
+            url: tree.dataset.projecttreeMoveUrl,
+            type: 'POST',
+            dataType: 'json',
+            data: { id: row.dataset.id, parent: target.parent },
+        }).done(() => {
+            // Open the new parent so that the moved project is seen after the reload
+            if (target.row) {
+                target.row.dataset.expanded = '1';
+                save(tree);
+            }
+            window.location.reload();
+        }).fail((xhr) => {
+            row.classList.remove('projecttree-saving');
+            showError(xhr.responseJSON?.error || tree.dataset.projecttreeError);
+        });
     });
 
     // PDF: what is shown on screen. All rows shown -> whole tree (short URL)
