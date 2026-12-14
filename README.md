@@ -14,7 +14,7 @@ La jerarquía es la de GLPI: el campo **Proyecto padre** de cada proyecto. El pl
   - Columnas: código, estado (con su color), prioridad, responsable, avance, inicio y fin previstos (en rojo si el proyecto va retrasado) y entidad (en modo multientidad).
   - El navegador recuerda qué ramas estaban abiertas y el interruptor de finalizados.
 - **Pestaña «Árbol de proyectos»** en la ficha de un proyecto que tiene padre o hijos: toda su familia, con el proyecto actual resaltado.
-- Botón **Vista en árbol** en la lista estándar de proyectos (Herramientas > Proyectos).
+- **Vista en árbol por defecto**: al abrir Herramientas > Proyectos desde el menú se muestra el árbol. El botón **Vista de lista** del árbol lleva a la lista estándar de GLPI, cuyas búsquedas y filtros funcionan igual que siempre; desde la lista, el botón **Vista en árbol** vuelve al árbol.
 
 ## Permisos y visibilidad
 
