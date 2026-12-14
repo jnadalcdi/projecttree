@@ -42,6 +42,28 @@
          </button>
       </div>
 
+      {% if rows is not empty %}
+         <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                    aria-expanded="false" title="{{ __('Print what is shown (search, hidden finished and folded branches)', 'projecttree') }}">
+               <i class="ti ti-printer"></i>
+               <span class="d-none d-md-inline ms-1">{{ __('Print', 'projecttree') }}</span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end">
+               {% for option in [
+                  {format: 'A4', orientation: 'L', label: __('PDF A4 landscape', 'projecttree')},
+                  {format: 'A4', orientation: 'P', label: __('PDF A4 portrait', 'projecttree')},
+                  {format: 'A3', orientation: 'L', label: __('PDF A3 landscape', 'projecttree')},
+               ] %}
+                  <a class="dropdown-item" target="_blank" rel="noopener" data-projecttree-pdf
+                     href="{{ pdf_url }}&format={{ option.format }}&orientation={{ option.orientation }}">
+                     <i class="ti ti-file-type-pdf me-2"></i>{{ option.label }}
+                  </a>
+               {% endfor %}
+            </div>
+         </div>
+      {% endif %}
+
       {% if not compact %}
          <a class="btn btn-sm btn-outline-secondary" href="{{ list_url }}">
             <i class="ti ti-list"></i>

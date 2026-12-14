@@ -39,6 +39,24 @@ if (!ProjectTree::canView()) {
     throw new AccessDeniedHttpException();
 }
 
+// PDF report: ?export=pdf[&ids=1,2,3][&format=A4|A3][&orientation=L|P]
+// ids = the projects seen on screen; checked again against what the user may see
+if (($_GET['export'] ?? '') === 'pdf') {
+    $ids = null;
+    if (isset($_GET['ids']) && is_string($_GET['ids'])) {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', explode(',', $_GET['ids'])),
+            static fn(int $id): bool => $id > 0,
+        )));
+    }
+
+    return ProjectTree::getPdfResponse(
+        $ids,
+        is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
+        is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'L',
+    );
+}
+
 Html::header(ProjectTree::getTypeName(), '', 'tools', ProjectTree::class);
 ProjectTree::showPage();
 Html::footer();

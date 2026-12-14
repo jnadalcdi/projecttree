@@ -36,9 +36,11 @@ namespace GlpiPlugin\Projecttree;
 use CommonGLPI;
 use CommonITILObject;
 use Glpi\Application\View\TemplateRenderer;
+use GLPIPDF;
 use Html;
 use Project;
 use Session;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Projects shown as a tree of parents and children.
@@ -49,6 +51,10 @@ use Session;
 final class ProjectTree extends CommonGLPI
 {
     public static $rightname = 'project';
+
+    /** Paper sizes and orientations offered for the PDF */
+    public const PDF_FORMATS      = ['A4', 'A3'];
+    public const PDF_ORIENTATIONS = ['L', 'P'];
 
     public static function getTypeName($nb = 0): string
     {
@@ -167,10 +173,144 @@ final class ProjectTree extends CommonGLPI
             'storage_key' => $options['storage_key'],
             'show_entity' => Session::isMultiEntitiesMode(),
             'list_url'    => Project::getSearchURL(),
+            'pdf_url'     => self::getSearchURL() . '?export=pdf',
             'can_create'  => Project::canCreate(),
             'create_url'  => Project::getFormURL(),
             'title'       => self::getTypeName(),
         ]);
+    }
+
+    /**
+     * PDF report of the tree.
+     *
+     * @param list<int>|null $ids projects to print (what the user sees on
+     *                            screen), null for the whole tree. Only
+     *                            projects the user may see are printed.
+     */
+    public static function getPdfResponse(?array $ids, string $format, string $orientation): Response
+    {
+        $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
+        $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
+
+        $all   = self::buildTree(self::getProjects());
+        $total = count($all);
+        $rows  = $all;
+        if ($ids !== null) {
+            $wanted = array_flip($ids);
+            $rows   = array_values(array_filter($all, static fn(array $row): bool => isset($wanted[$row['id']])));
+        }
+
+        $title = self::getTypeName();
+        $pdf   = new GLPIPDF(
+            [
+                'orientation' => $orientation,
+                'format'      => $format,
+                'font_size'   => $format === 'A3' ? 9 : ($orientation === 'L' ? 8 : 7),
+                'font'        => $_SESSION['glpipdffont'] ?? 'helvetica',
+            ],
+            count($rows),
+            $title,
+        );
+        $pdf->writeHTML(self::getPdfHtml($rows, $total, $ids !== null), true, false, true);
+
+        $filename = sprintf('project-tree-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
+
+        return new Response($pdf->Output($filename, 'S'), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+            'Cache-Control'       => 'no-store',
+        ]);
+    }
+
+    /**
+     * Table of the PDF (TCPDF HTML: inline styles, no CSS classes).
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private static function getPdfHtml(array $rows, int $total, bool $is_selection): string
+    {
+        $show_entity = Session::isMultiEntitiesMode();
+        $e           = static fn(mixed $text): string => htmlescape((string) $text);
+
+        $html = '<p>' . $e(sprintf(__('Printed on %s', 'projecttree'), Html::convDateTime(date('Y-m-d H:i:s'))));
+        if ($is_selection) {
+            $html .= '<br>' . $e(sprintf(
+                __('Selection: %1$d of %2$d projects (search, hidden finished and folded branches as on screen)', 'projecttree'),
+                count($rows),
+                $total,
+            ));
+        }
+        $html .= '</p>';
+
+        if ($rows === []) {
+            return $html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>';
+        }
+
+        $columns = [
+            [__('Project', 'projecttree'), 30],
+            [__('Code', 'projecttree'), 8],
+            [__('Status', 'projecttree'), 10],
+            [__('Priority', 'projecttree'), 8],
+            [__('Manager', 'projecttree'), 12],
+            [__('Progress', 'projecttree'), 6],
+            [__('Planned start', 'projecttree'), 8],
+            [__('Planned end', 'projecttree'), 8],
+        ];
+        if ($show_entity) {
+            $columns[] = [__('Entity', 'projecttree'), 10];
+        }
+        // Widths in % of the page, the project name takes what is left
+        $columns[0][1] = 100 - array_sum(array_column(array_slice($columns, 1), 1));
+
+        $html .= '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">';
+        $html .= '<thead><tr style="background-color:#dee2e6;font-weight:bold;">';
+        foreach ($columns as [$label, $width]) {
+            $html .= '<th width="' . $width . '%">' . $e($label) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+
+        foreach ($rows as $row) {
+            $depth  = (int) $row['depth'];
+            $parent = (int) $row['children'] > 0;
+            // Indentation and a marker for subprojects; parents in bold, roots shaded
+            $indent = str_repeat('&nbsp;', 5 * $depth) . ($depth > 0 ? '&gt;&nbsp;' : '');
+            $name   = $e($row['name']);
+            if ($parent) {
+                $name = '<b>' . $name . '</b> <span style="color:#667382;">(' . (int) $row['descendants'] . ')</span>';
+            }
+            $state = $e($row['state']);
+            if ($row['state_color'] !== '' && $state !== '') {
+                // Colour swatch: a shaded span (a round dot is not in the core PDF fonts)
+                $state = '<span style="background-color:' . $row['state_color'] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $state;
+            }
+            $end = $e($row['end']);
+            if ($row['is_late']) {
+                $end = '<span style="color:#d63939;font-weight:bold;">' . $end . '</span>';
+            }
+
+            $cells = [
+                $indent . $name,
+                $e($row['code']),
+                $state,
+                $e($row['priority']),
+                $e($row['manager']),
+                (int) $row['percent'] . '%',
+                $e($row['start']),
+                $end,
+            ];
+            if ($show_entity) {
+                $cells[] = $e($row['entity']);
+            }
+
+            $style = $depth === 0 ? ' style="background-color:#f1f3f5;"' : '';
+            $html .= '<tr nobr="true"' . $style . '>';
+            foreach ($cells as $i => $cell) {
+                $html .= '<td width="' . $columns[$i][1] . '%"' . ($i === 5 ? ' align="right"' : '') . '>' . $cell . '</td>';
+            }
+            $html .= '</tr>';
+        }
+
+        return $html . '</tbody></table>';
     }
 
     /**

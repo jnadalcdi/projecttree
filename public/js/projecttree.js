@@ -219,6 +219,24 @@
         }
     });
 
+    // PDF: what is shown on screen. All rows shown -> whole tree (short URL)
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('[data-projecttree-pdf]') : null;
+        const tree = link?.closest(TREE);
+        if (!link || !tree) {
+            return;
+        }
+        const rows = rowsOf(tree);
+        const shown = rows.filter((row) => !row.classList.contains('d-none')).map((row) => row.dataset.id);
+        const url = new URL(link.href, window.location.href);
+        // The tab of a project holds only its family: always send its rows
+        if (shown.length < rows.length || tree.classList.contains('projecttree-compact')) {
+            url.searchParams.set('ids', shown.join(','));
+        }
+        event.preventDefault();
+        window.open(url.toString(), '_blank', 'noopener');
+    });
+
     document.addEventListener('input', (event) => {
         const target = event.target;
         if (target instanceof HTMLInputElement && target.matches('[data-projecttree-search]')) {

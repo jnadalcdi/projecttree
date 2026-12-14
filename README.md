@@ -13,7 +13,8 @@ La jerarquía es la de GLPI: el campo **Proyecto padre** de cada proyecto. El pl
   - **Ocultar finalizados**: oculta los proyectos con un estado marcado como finalizado. Un padre finalizado sigue visible si tiene hijos sin finalizar.
   - Columnas: código, estado (con su color), prioridad, responsable, avance, inicio y fin previstos (en rojo si el proyecto va retrasado) y entidad (en modo multientidad).
   - El navegador recuerda qué ramas estaban abiertas y el interruptor de finalizados.
-- **Pestaña «Árbol de proyectos»** en la ficha de un proyecto que tiene padre o hijos: toda su familia, con el proyecto actual resaltado.
+  - **Imprimir**: informe PDF (A4 horizontal, A4 vertical o A3 horizontal) con lo que se ve en pantalla: búsqueda, finalizados ocultos y ramas plegadas. Los subproyectos van sangrados, los padres en negrita con su número de subproyectos y los proyectos raíz sombreados. Sin filtros y con todo desplegado se imprime el árbol completo.
+- **Pestaña «Árbol de proyectos»** en la ficha de un proyecto que tiene padre o hijos: toda su familia, con el proyecto actual resaltado. También se puede imprimir.
 - Botón **Vista en árbol** en la lista estándar de proyectos (Herramientas > Proyectos).
 
 ## Permisos y visibilidad
@@ -50,7 +51,7 @@ Variables: `DEPLOY_HOST` (por defecto `root@info`), `GLPI_DIR` (por defecto `/va
 | `setup.php` | Versión, menú, pestaña y ficheros JS/CSS |
 | `hook.php` | Instalación y desinstalación (no hay nada que crear) |
 | `src/ProjectTree.php` | Consulta de proyectos, construcción del árbol, pestaña |
-| `front/projecttree.php` | Página Herramientas > Árbol de proyectos |
+| `front/projecttree.php` | Página Herramientas > Árbol de proyectos e informe PDF (`?export=pdf`) |
 | `templates/tree.html.twig` | Tabla del árbol |
 | `public/js/projecttree.js` | Plegar/desplegar, búsqueda, botón en la lista de proyectos |
 | `public/css/projecttree.css` | Estilos del árbol |

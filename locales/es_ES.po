@@ -1,7 +1,7 @@
 # Project Tree plugin for GLPI - Spanish translation
 msgid ""
 msgstr ""
-"Project-Id-Version: projecttree 0.2.1\n"
+"Project-Id-Version: projecttree 0.3.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -75,3 +75,24 @@ msgid "%d subproject"
 msgid_plural "%d subprojects"
 msgstr[0] "%d subproyecto"
 msgstr[1] "%d subproyectos"
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Print what is shown (search, hidden finished and folded branches)"
+msgstr "Imprime lo que se ve (búsqueda, finalizados ocultos y ramas plegadas)"
+
+msgid "PDF A4 landscape"
+msgstr "PDF A4 horizontal"
+
+msgid "PDF A4 portrait"
+msgstr "PDF A4 vertical"
+
+msgid "PDF A3 landscape"
+msgstr "PDF A3 horizontal"
+
+msgid "Printed on %s"
+msgstr "Impreso el %s"
+
+msgid "Selection: %1$d of %2$d projects (search, hidden finished and folded branches as on screen)"
+msgstr "Selección: %1$d de %2$d proyectos (búsqueda, finalizados ocultos y ramas plegadas como en pantalla)"
