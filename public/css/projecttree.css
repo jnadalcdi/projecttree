@@ -1,0 +1,187 @@
+/**
+ * Project Tree plugin for GLPI - MIT License, see LICENSE file.
+ */
+
+.projecttree .projecttree-search {
+    min-width: 16rem;
+}
+
+/* Tree column: guide lines joined from row to row */
+.projecttree-table td.projecttree-name {
+    padding-top: 0;
+    padding-bottom: 0;
+    min-width: 20rem;
+}
+
+.projecttree-name-inner {
+    display: flex;
+    align-items: center;
+    min-height: 2.6rem;
+}
+
+.projecttree-indent {
+    position: relative;
+    flex: 0 0 1.5rem;
+    align-self: stretch;
+}
+
+.projecttree-indent::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: 0.75rem;
+    border-left: 1px solid var(--tblr-border-color, #dce1e7);
+}
+
+/* The last guide line points to the project */
+.projecttree-indent-last::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.75rem;
+    width: 0.6rem;
+    border-top: 1px solid var(--tblr-border-color, #dce1e7);
+}
+
+.projecttree-toggle,
+.projecttree-toggle-placeholder {
+    flex: 0 0 1.75rem;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.projecttree-toggle {
+    padding: 0;
+    min-height: 0;
+}
+
+.projecttree-toggle i {
+    transition: transform 0.15s ease;
+}
+
+.projecttree-toggle[aria-expanded="true"] i {
+    transform: rotate(90deg);
+}
+
+.projecttree-icon {
+    margin: 0 0.4rem 0 0.15rem;
+    color: var(--tblr-secondary, #667382);
+}
+
+.projecttree-icon-closed,
+.projecttree-icon-open {
+    color: var(--tblr-yellow, #f59f00);
+}
+
+.projecttree-icon-open,
+tr[data-open="1"] .projecttree-icon-closed {
+    display: none;
+}
+
+tr[data-open="1"] .projecttree-icon-open {
+    display: inline-block;
+}
+
+tr[data-depth="0"] .projecttree-link {
+    font-weight: 600;
+}
+
+tr[data-finished="1"] .projecttree-link {
+    color: var(--tblr-secondary, #667382);
+}
+
+.projecttree-current {
+    --tblr-table-bg: var(--tblr-primary-lt, #e9f0f9);
+}
+
+.projecttree-current .projecttree-link {
+    font-weight: 700;
+}
+
+/* Search */
+.projecttree-match .projecttree-link {
+    background-color: rgba(245, 159, 0, 0.25);
+    border-radius: 0.2rem;
+    padding: 0 0.2rem;
+}
+
+.projecttree-context > td {
+    opacity: 0.55;
+}
+
+/* Status and priority */
+.projecttree-state {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.projecttree-dot {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-right: 0.4rem;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* Progress */
+.projecttree-col-progress {
+    min-width: 8rem;
+}
+
+.projecttree-progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.projecttree-progress {
+    flex: 1 1 auto;
+    height: 0.45rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background-color: var(--tblr-border-color, #dce1e7);
+    overflow: hidden;
+    appearance: none;
+}
+
+.projecttree-progress::-webkit-progress-bar {
+    background-color: var(--tblr-border-color, #dce1e7);
+}
+
+.projecttree-progress::-webkit-progress-value {
+    background-color: var(--tblr-primary, #206bc4);
+}
+
+.projecttree-progress::-moz-progress-bar {
+    background-color: var(--tblr-primary, #206bc4);
+}
+
+.projecttree-progress.is-done::-webkit-progress-value {
+    background-color: var(--tblr-success, #2fb344);
+}
+
+.projecttree-progress.is-done::-moz-progress-bar {
+    background-color: var(--tblr-success, #2fb344);
+}
+
+.projecttree-percent {
+    flex: 0 0 2.5rem;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--tblr-secondary, #667382);
+}
+
+.projecttree-late {
+    color: var(--tblr-danger, #d63939);
+    font-weight: 600;
+}
+
+/* Tab of a project: no card border inside the tab */
+.projecttree-compact {
+    border: 0;
+    box-shadow: none;
+}

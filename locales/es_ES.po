@@ -1,0 +1,77 @@
+# Project Tree plugin for GLPI - Spanish translation
+msgid ""
+msgstr ""
+"Project-Id-Version: projecttree 0.1.0\n"
+"Language: es_ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Project tree"
+msgstr "Árbol de proyectos"
+
+msgid "Projects"
+msgstr "Proyectos"
+
+msgid "Project"
+msgstr "Proyecto"
+
+msgid "Code"
+msgstr "Código"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Priority"
+msgstr "Prioridad"
+
+msgid "Manager"
+msgstr "Responsable"
+
+msgid "Progress"
+msgstr "Avance"
+
+msgid "Planned start"
+msgstr "Inicio previsto"
+
+msgid "Planned end"
+msgstr "Fin previsto"
+
+msgid "Entity"
+msgstr "Entidad"
+
+msgid "Late"
+msgstr "Retrasado"
+
+msgid "Search by name, code or manager"
+msgstr "Buscar por nombre, código o responsable"
+
+msgid "Hide finished"
+msgstr "Ocultar finalizados"
+
+msgid "Expand all"
+msgstr "Desplegar todo"
+
+msgid "Collapse all"
+msgstr "Plegar todo"
+
+msgid "List view"
+msgstr "Vista de lista"
+
+msgid "No project to show"
+msgstr "No hay proyectos que mostrar"
+
+msgid "No project matches the search"
+msgstr "Ningún proyecto coincide con la búsqueda"
+
+msgid "Show or hide subprojects"
+msgstr "Mostrar u ocultar subproyectos"
+
+msgid "Show or hide subprojects (Shift+click: the whole branch)"
+msgstr "Mostrar u ocultar subproyectos (Mayús+clic: toda la rama)"
+
+msgid "%d subproject"
+msgid_plural "%d subprojects"
+msgstr[0] "%d subproyecto"
+msgstr[1] "%d subproyectos"

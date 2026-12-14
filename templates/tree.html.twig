@@ -1,0 +1,173 @@
+{#
+ # Project Tree plugin for GLPI - MIT License, see LICENSE file.
+ #
+ # Projects as a tree of parents and children. Rows come in tree order
+ # (depth first); public/js/projecttree.js folds, unfolds and filters them.
+ #}
+
+<div class="card projecttree {{ compact ? 'projecttree-compact' : '' }}"
+     data-projecttree
+     {% if storage_key is not empty %}data-projecttree-storage="{{ storage_key }}"{% endif %}>
+
+   <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      {% if not compact %}
+         <h3 class="card-title me-auto">
+            <i class="ti ti-sitemap me-2"></i>{{ title }}
+            <span class="badge bg-secondary-lt ms-2" title="{{ __('Projects', 'projecttree') }}">{{ rows|length }}</span>
+         </h3>
+      {% endif %}
+
+      <div class="input-icon projecttree-search">
+         <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+         <input type="search" class="form-control form-control-sm" data-projecttree-search
+                placeholder="{{ __('Search by name, code or manager', 'projecttree') }}"
+                aria-label="{{ __('Search by name, code or manager', 'projecttree') }}">
+      </div>
+
+      <label class="form-check form-switch mb-0">
+         <input class="form-check-input" type="checkbox" data-projecttree-hide-finished>
+         <span class="form-check-label">{{ __('Hide finished', 'projecttree') }}</span>
+      </label>
+
+      <div class="btn-group" role="group">
+         <button type="button" class="btn btn-sm btn-outline-secondary" data-projecttree-expand-all
+                 title="{{ __('Expand all', 'projecttree') }}">
+            <i class="ti ti-chevrons-down"></i>
+            <span class="d-none d-md-inline ms-1">{{ __('Expand all', 'projecttree') }}</span>
+         </button>
+         <button type="button" class="btn btn-sm btn-outline-secondary" data-projecttree-collapse-all
+                 title="{{ __('Collapse all', 'projecttree') }}">
+            <i class="ti ti-chevrons-up"></i>
+            <span class="d-none d-md-inline ms-1">{{ __('Collapse all', 'projecttree') }}</span>
+         </button>
+      </div>
+
+      {% if not compact %}
+         <a class="btn btn-sm btn-outline-secondary" href="{{ list_url }}">
+            <i class="ti ti-list"></i>
+            <span class="d-none d-md-inline ms-1">{{ __('List view', 'projecttree') }}</span>
+         </a>
+         {% if can_create %}
+            <a class="btn btn-sm btn-primary" href="{{ create_url }}">
+               <i class="ti ti-plus"></i>
+               <span class="d-none d-md-inline ms-1">{{ __('Add') }}</span>
+            </a>
+         {% endif %}
+      {% endif %}
+   </div>
+
+   {% if rows is empty %}
+      <div class="card-body text-center text-muted py-5">
+         <i class="ti ti-sitemap fs-1 d-block mb-2"></i>
+         {{ __('No project to show', 'projecttree') }}
+      </div>
+   {% else %}
+      <div class="table-responsive">
+         <table class="table table-hover table-vcenter card-table projecttree-table">
+            <thead>
+               <tr>
+                  <th>{{ __('Project', 'projecttree') }}</th>
+                  <th>{{ __('Code', 'projecttree') }}</th>
+                  <th>{{ __('Status', 'projecttree') }}</th>
+                  <th>{{ __('Priority', 'projecttree') }}</th>
+                  <th>{{ __('Manager', 'projecttree') }}</th>
+                  <th class="projecttree-col-progress">{{ __('Progress', 'projecttree') }}</th>
+                  <th>{{ __('Planned start', 'projecttree') }}</th>
+                  <th>{{ __('Planned end', 'projecttree') }}</th>
+                  {% if show_entity %}
+                     <th>{{ __('Entity', 'projecttree') }}</th>
+                  {% endif %}
+               </tr>
+            </thead>
+            <tbody>
+               {% for row in rows %}
+                  <tr data-id="{{ row.id }}"
+                      data-parent="{{ row.parent }}"
+                      data-depth="{{ row.depth }}"
+                      data-children="{{ row.children }}"
+                      data-expanded="{{ row.expanded ? 1 : 0 }}"
+                      data-finished="{{ row.is_finished ? 1 : 0 }}"
+                      data-search="{{ [row.name, row.code, row.manager]|join(' ') }}"
+                      class="{{ row.current ? 'projecttree-current' : '' }}">
+                     <td class="projecttree-name">
+                        <div class="projecttree-name-inner">
+                           {% if row.depth > 0 %}
+                              {% for i in 1..row.depth %}<span class="projecttree-indent {{ loop.last ? 'projecttree-indent-last' : '' }}" aria-hidden="true"></span>{% endfor %}
+                           {% endif %}
+
+                           {% if row.children > 0 %}
+                              <button type="button" class="btn btn-ghost-secondary btn-icon btn-sm projecttree-toggle"
+                                      data-projecttree-toggle
+                                      aria-expanded="{{ row.expanded ? 'true' : 'false' }}"
+                                      title="{{ __('Show or hide subprojects (Shift+click: the whole branch)', 'projecttree') }}"
+                                      aria-label="{{ __('Show or hide subprojects', 'projecttree') }}">
+                                 <i class="ti ti-chevron-right"></i>
+                              </button>
+                              <i class="ti ti-folder projecttree-icon projecttree-icon-closed" aria-hidden="true"></i>
+                              <i class="ti ti-folder-open projecttree-icon projecttree-icon-open" aria-hidden="true"></i>
+                           {% else %}
+                              <span class="projecttree-toggle-placeholder" aria-hidden="true"></span>
+                              <i class="ti ti-file-description projecttree-icon" aria-hidden="true"></i>
+                           {% endif %}
+
+                           <a href="{{ row.url }}" class="projecttree-link">{{ row.name }}</a>
+
+                           {% if row.descendants > 0 %}
+                              <span class="badge bg-blue-lt ms-2 projecttree-count"
+                                    title="{{ _n('%d subproject', '%d subprojects', row.descendants, 'projecttree')|format(row.descendants) }}">
+                                 {{ row.descendants }}
+                              </span>
+                           {% endif %}
+                        </div>
+                     </td>
+                     <td class="text-muted">{{ row.code }}</td>
+                     <td>
+                        {% if row.state is not empty %}
+                           <span class="projecttree-state">
+                              {% if row.state_color is not empty %}
+                                 <span class="projecttree-dot" data-projecttree-color="{{ row.state_color }}"></span>
+                              {% endif %}
+                              {{ row.state }}
+                           </span>
+                        {% endif %}
+                     </td>
+                     <td>
+                        {% if row.priority is not empty %}
+                           <span class="projecttree-state">
+                              {% if row.priority_color is not empty %}
+                                 <span class="projecttree-dot" data-projecttree-color="{{ row.priority_color }}"></span>
+                              {% endif %}
+                              {{ row.priority }}
+                           </span>
+                        {% endif %}
+                     </td>
+                     <td>{{ row.manager }}</td>
+                     <td class="projecttree-col-progress">
+                        <div class="projecttree-progress-wrap" title="{{ row.percent }}%">
+                           <progress class="projecttree-progress {{ row.percent >= 100 ? 'is-done' : '' }}"
+                                     value="{{ row.percent }}" max="100">{{ row.percent }}%</progress>
+                           <span class="projecttree-percent">{{ row.percent }}%</span>
+                        </div>
+                     </td>
+                     <td class="text-nowrap">{{ row.start }}</td>
+                     <td class="text-nowrap {{ row.is_late ? 'projecttree-late' : '' }}">
+                        {% if row.is_late %}
+                           <i class="ti ti-alert-triangle" title="{{ __('Late', 'projecttree') }}"></i>
+                        {% endif %}
+                        {{ row.end }}
+                     </td>
+                     {% if show_entity %}
+                        <td class="text-muted">{{ row.entity }}</td>
+                     {% endif %}
+                  </tr>
+               {% endfor %}
+               <tr class="projecttree-no-match d-none">
+                  <td colspan="{{ show_entity ? 9 : 8 }}" class="text-center text-muted py-4">
+                     {{ __('No project matches the search', 'projecttree') }}
+                  </td>
+               </tr>
+            </tbody>
+         </table>
+      </div>
+   {% endif %}
+</div>

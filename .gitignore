@@ -1,0 +1,11 @@
+dist/
+node_modules/
+vendor/
+.gh_token
+*.min.*
+var
+/.vscode/
+/.idea/
+
+# Claude Code local settings (personal, may contain secrets)
+.claude/settings.local.json
