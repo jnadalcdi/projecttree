@@ -81,6 +81,22 @@ final class ProjectTree extends CommonGLPI
      *
      * @return array<string, mixed>|false
      */
+    /**
+     * Hook post_item_form: on a project form, a marker with the current
+     * priority, for the script that adds an empty choice to its dropdown.
+     *
+     * @param array<string, mixed> $params
+     */
+    public static function postItemForm(array $params): void
+    {
+        $item = $params['item'] ?? null;
+        if (!$item instanceof Project) {
+            return;
+        }
+        echo '<span hidden data-projecttree-priority="' . (int) ($item->fields['priority'] ?? 3) . '"'
+            . ' data-projecttree-priority-empty="' . htmlescape(\Dropdown::EMPTY_VALUE) . '"></span>';
+    }
+
     public static function getMenuContent()
     {
         if (!self::canView()) {
@@ -321,24 +337,16 @@ final class ProjectTree extends CommonGLPI
         $pdf->writeHTML($intro, true, false, true);
 
         // One block per main project with its whole branch, kept whole: one
-        // that does not fit in what is left of the page is written again at
-        // the top of the next one (unless it is already at the top: longer
-        // than a page, it has to be split). A space between blocks.
-        $last = count($blocks) - 1;
+        // that does not fit in what is left of the page starts the next one
+        // (unless it is already at the top: longer than a page, it has to be
+        // split). A space between blocks.
+        $margins = $pdf->getMargins();
+        $last    = count($blocks) - 1;
         foreach ($blocks as $index => $block) {
-            $margins = $pdf->getMargins();
-            $pdf->startTransaction();
-            $page   = $pdf->getPage();
-            $at_top = $pdf->GetY() <= $margins['top'] + 1;
-            $pdf->writeHTML($block, true, false, true);
-            if ($pdf->getPage() > $page && !$at_top) {
-                $pdf = $pdf->rollbackTransaction(true);
-                $pdf->forgetTableHeader();
+            if ($pdf->GetY() > $margins['top'] + 1 && !$pdf->fitsOnPage($block)) {
                 $pdf->AddPage();
-                $pdf->writeHTML($block, true, false, true);
-            } else {
-                $pdf->commitTransaction();
             }
+            $pdf->writeHTML($block, true, false, true);
             $pdf->forgetTableHeader();
             // Space before the next block, only if it does not open a page by itself
             if ($index < $last && $pdf->GetY() + 4 < $pdf->getPageHeight() - $margins['bottom']) {
@@ -445,8 +453,7 @@ final class ProjectTree extends CommonGLPI
             }
 
             $style = $depth === 0 ? ' style="background-color:#f1f3f5;"' : '';
-            // No nobr="true" on rows: TCPDF implements it with a transaction of
-            // its own, which would commit the one keeping the block whole
+            // No nobr="true" on rows: TCPDF would open transactions of its own for them
             $html .= '<tr' . $style . '>';
             $html .= '<td width="' . $name_width . '%">' . $name . '</td>';
             foreach (array_keys($columns) as $key) {

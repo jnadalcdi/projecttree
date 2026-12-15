@@ -35,7 +35,7 @@ use Glpi\Plugin\Hooks;
 use GlpiPlugin\Projecttree\ProjectTree;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_PROJECTTREE_VERSION', '0.5.4');
+define('PLUGIN_PROJECTTREE_VERSION', '0.6.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -66,6 +66,9 @@ function plugin_init_projecttree(): void
     // The script also adds a "Tree view" button to the standard project list.
     $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['projecttree'] = ['js/projecttree.js'];
     $PLUGIN_HOOKS[Hooks::ADD_CSS]['projecttree']        = ['css/projecttree.css'];
+
+    // Project form: an empty choice in the priority dropdown (the script adds it)
+    $PLUGIN_HOOKS[Hooks::POST_ITEM_FORM]['projecttree'] = [ProjectTree::class, 'postItemForm'];
 }
 
 /**

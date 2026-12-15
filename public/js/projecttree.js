@@ -500,9 +500,31 @@
         }
     };
 
+    // Project form: an empty choice (0) first in the priority dropdown, selected
+    // when the project has none. The marker comes from the post_item_form hook.
+    const addEmptyPriority = (root = document) => {
+        root.querySelectorAll('[data-projecttree-priority]').forEach((marker) => {
+            const select = (marker.closest('form') || document).querySelector('select[name="priority"]');
+            if (!select || select.querySelector('option[value="0"]')) {
+                return;
+            }
+            const option = document.createElement('option');
+            option.value = '0';
+            option.textContent = marker.dataset.projecttreePriorityEmpty || '-----';
+            select.prepend(option);
+            if (marker.dataset.projecttreePriority === '0') {
+                select.value = '0';
+                if (typeof $ !== 'undefined') {
+                    $(select).trigger('change');
+                }
+            }
+        });
+    };
+
     const start = () => {
         initAll();
         addListButton();
+        addEmptyPriority();
         new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {
                 mutation.addedNodes.forEach((node) => {
@@ -511,6 +533,7 @@
                             init(node);
                         }
                         initAll(node);
+                        addEmptyPriority(node.parentElement || node);
                     }
                 });
             });
