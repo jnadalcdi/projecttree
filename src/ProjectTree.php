@@ -36,7 +36,6 @@ namespace GlpiPlugin\Projecttree;
 use CommonGLPI;
 use CommonITILObject;
 use Glpi\Application\View\TemplateRenderer;
-use GLPIPDF;
 use Html;
 use Project;
 use Session;
@@ -302,7 +301,7 @@ final class ProjectTree extends CommonGLPI
         }
 
         $title = self::getTypeName();
-        $pdf   = new GLPIPDF(
+        $pdf   = new TreePdf(
             [
                 'orientation' => $orientation,
                 'format'      => $format,
@@ -312,7 +311,34 @@ final class ProjectTree extends CommonGLPI
             count($rows),
             $title,
         );
-        $pdf->writeHTML(self::getPdfHtml($rows, $total, $ids !== null, $columns), true, false, true);
+        [$intro, $blocks] = self::getPdfHtml($rows, $total, $ids !== null, $columns);
+        $pdf->writeHTML($intro, true, false, true);
+
+        // One block per main project with its whole branch, kept whole: one
+        // that does not fit in what is left of the page is written again at
+        // the top of the next one (unless it is already at the top: longer
+        // than a page, it has to be split). A space between blocks.
+        $last = count($blocks) - 1;
+        foreach ($blocks as $index => $block) {
+            $margins = $pdf->getMargins();
+            $pdf->startTransaction();
+            $page   = $pdf->getPage();
+            $at_top = $pdf->GetY() <= $margins['top'] + 1;
+            $pdf->writeHTML($block, true, false, true);
+            if ($pdf->getPage() > $page && !$at_top) {
+                $pdf = $pdf->rollbackTransaction(true);
+                $pdf->forgetTableHeader();
+                $pdf->AddPage();
+                $pdf->writeHTML($block, true, false, true);
+            } else {
+                $pdf->commitTransaction();
+            }
+            $pdf->forgetTableHeader();
+            // Space before the next block, only if it does not open a page by itself
+            if ($index < $last && $pdf->GetY() + 4 < $pdf->getPageHeight() - $margins['bottom']) {
+                $pdf->Ln(4);
+            }
+        }
 
         $filename = sprintf('project-tree-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
 
@@ -328,8 +354,10 @@ final class ProjectTree extends CommonGLPI
      *
      * @param list<array<string, mixed>> $rows
      * @param list<string>|null $wanted columns to print, null for the default ones
+     * @return array{0: string, 1: list<string>} intro, then one table per main
+     *                                          project with its branch
      */
-    private static function getPdfHtml(array $rows, int $total, bool $is_selection, ?array $wanted = null): string
+    private static function getPdfHtml(array $rows, int $total, bool $is_selection, ?array $wanted = null): array
     {
         $e = static fn(mixed $text): string => htmlescape((string) $text);
 
@@ -344,7 +372,7 @@ final class ProjectTree extends CommonGLPI
         $html .= '</p>';
 
         if ($rows === []) {
-            return $html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>';
+            return [$html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>', []];
         }
 
         // Columns as on screen (known ones only, in the usual order)
@@ -363,14 +391,43 @@ final class ProjectTree extends CommonGLPI
         }
         $name_width = 100 - array_sum($width);
 
-        $html .= '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">';
-        $html .= '<thead><tr style="background-color:#dee2e6;font-weight:bold;">';
-        $html .= '<th width="' . $name_width . '%">' . $e(__('Project', 'projecttree')) . '</th>';
+        // Same header on every block (and repeated if a block is split)
+        $head = '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">'
+            . '<thead><tr style="background-color:#dee2e6;font-weight:bold;">'
+            . '<th width="' . $name_width . '%">' . $e(__('Project', 'projecttree')) . '</th>';
         foreach ($columns as $key => $column) {
-            $html .= '<th width="' . $width[$key] . '%">' . $e($column['label']) . '</th>';
+            $head .= '<th width="' . $width[$key] . '%">' . $e($column['label']) . '</th>';
         }
-        $html .= '</tr></thead><tbody>';
+        $head .= '</tr></thead><tbody>';
 
+        // Rows grouped by main project (a block starts at each depth 0 row)
+        $groups = [];
+        foreach ($rows as $row) {
+            if ($groups === [] || (int) $row['depth'] === 0) {
+                $groups[] = [];
+            }
+            $groups[array_key_last($groups)][] = $row;
+        }
+
+        $blocks = [];
+        foreach ($groups as $group) {
+            $blocks[] = $head . self::getPdfRows($group, $columns, $width, $name_width) . '</tbody></table>';
+        }
+
+        return [$html, $blocks];
+    }
+
+    /**
+     * Rows of a block of the PDF table.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param array<string, array{label: string, default: bool, pdf: int}> $columns
+     * @param array<string, int> $width
+     */
+    private static function getPdfRows(array $rows, array $columns, array $width, int $name_width): string
+    {
+        $e    = static fn(mixed $text): string => htmlescape((string) $text);
+        $html = '';
         foreach ($rows as $row) {
             $depth = (int) $row['depth'];
             // Indentation and a marker for subprojects; parents in bold, roots shaded
@@ -391,7 +448,7 @@ final class ProjectTree extends CommonGLPI
             $html .= '</tr>';
         }
 
-        return $html . '</tbody></table>';
+        return $html;
     }
 
     /**
