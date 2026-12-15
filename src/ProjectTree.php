@@ -55,6 +55,12 @@ final class ProjectTree extends CommonGLPI
     public const PDF_FORMATS      = ['A4', 'A3'];
     public const PDF_ORIENTATIONS = ['L', 'P'];
 
+    /** PDF report colours by priority: 5 = very high (yellow), 4 = high (ochre) */
+    private const PDF_PRIORITY_COLORS = [
+        5 => '#ffd600',
+        4 => '#cc7722',
+    ];
+
     public static function getTypeName($nb = 0): string
     {
         return __('Project tree', 'projecttree');
@@ -466,6 +472,9 @@ final class ProjectTree extends CommonGLPI
             // Colour swatch: a shaded span (a round dot is not in the core PDF fonts)
             return '<span style="background-color:' . $row['state_color'] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $text;
         }
+        if ($key === 'priority' && $text !== '' && isset(self::PDF_PRIORITY_COLORS[$row['priority_level'] ?? 0])) {
+            return '<span style="background-color:' . self::PDF_PRIORITY_COLORS[$row['priority_level']] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $text;
+        }
         if ($key === 'end' && $row['is_late']) {
             return '<span style="color:#d63939;font-weight:bold;">' . $text . '</span>';
         }
@@ -677,6 +686,7 @@ final class ProjectTree extends CommonGLPI
             'is_finished'    => $is_finished,
             'percent'        => $percent,
             'priority'       => $priority > 0 ? (string) CommonITILObject::getPriorityName($priority) : '',
+            'priority_level' => $priority,
             'priority_color' => self::safeColor($_SESSION['glpipriority_' . $priority] ?? null),
             'manager'        => $manager,
             'start'          => Html::convDate($project['plan_start_date'] ?? null) ?? '',
