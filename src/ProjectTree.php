@@ -336,22 +336,14 @@ final class ProjectTree extends CommonGLPI
         [$intro, $blocks] = self::getPdfHtml($rows, $total, $ids !== null, $columns);
         $pdf->writeHTML($intro, true, false, true);
 
-        // One block per main project with its whole branch, kept whole: one
-        // that does not fit in what is left of the page starts the next one
-        // (unless it is already at the top: longer than a page, it has to be
-        // split). A space between blocks.
-        $margins = $pdf->getMargins();
-        $last    = count($blocks) - 1;
+        // One page per main project with its whole branch (a branch longer
+        // than a page goes on over the next ones)
         foreach ($blocks as $index => $block) {
-            if ($pdf->GetY() > $margins['top'] + 1 && !$pdf->fitsOnPage($block)) {
+            if ($index > 0) {
                 $pdf->AddPage();
             }
             $pdf->writeHTML($block, true, false, true);
             $pdf->forgetTableHeader();
-            // Space before the next block, only if it does not open a page by itself
-            if ($index < $last && $pdf->GetY() + 4 < $pdf->getPageHeight() - $margins['bottom']) {
-                $pdf->Ln(4);
-            }
         }
 
         $filename = sprintf('project-tree-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));

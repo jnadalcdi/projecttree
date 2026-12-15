@@ -49,23 +49,4 @@ final class TreePdf extends GLPIPDF
         $this->thead        = '';
         $this->theadMargins = [];
     }
-
-    /**
-     * Whether some HTML fits in what is left of the current page, measured
-     * by writing it on a throwaway copy. TCPDF transactions are not used:
-     * writeHTML() opens its own (table headers, nobr), which commits an
-     * outer one and leaves its rollback doing nothing.
-     */
-    public function fitsOnPage(string $html): bool
-    {
-        $page  = $this->getPage();
-        $probe = clone $this;
-        $probe->writeHTML($html, true, false, true);
-        $fits = $probe->getPage() === $page;
-        // Same cleanup as TCPDF's commitTransaction(): keep the shared cache files
-        $probe->_destroy(true, true);
-        $probe->file_id = null;
-
-        return $fits;
-    }
 }
