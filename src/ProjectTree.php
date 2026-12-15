@@ -55,10 +55,10 @@ final class ProjectTree extends CommonGLPI
     public const PDF_FORMATS      = ['A4', 'A3'];
     public const PDF_ORIENTATIONS = ['L', 'P'];
 
-    /** PDF report colours by priority: 5 = very high (yellow), 4 = high (ochre) */
+    /** PDF report cell backgrounds by priority: 5 = very high (red), 4 = high (yellow) */
     private const PDF_PRIORITY_COLORS = [
-        5 => '#ffd600',
-        4 => '#cc7722',
+        5 => '#ff6b6b',
+        4 => '#ffe066',
     ];
 
     public static function getTypeName($nb = 0): string
@@ -451,7 +451,11 @@ final class ProjectTree extends CommonGLPI
             $html .= '<td width="' . $name_width . '%">' . $name . '</td>';
             foreach (array_keys($columns) as $key) {
                 $align = $key === 'progress' ? ' align="right"' : '';
-                $html .= '<td width="' . $width[$key] . '%"' . $align . '>' . self::getPdfCell($row, $key) . '</td>';
+                $bg = $key === 'priority' && $row['priority'] !== ''
+                    ? (self::PDF_PRIORITY_COLORS[$row['priority_level'] ?? 0] ?? '')
+                    : '';
+                $bg = $bg !== '' ? ' bgcolor="' . $bg . '"' : '';
+                $html .= '<td width="' . $width[$key] . '%"' . $align . $bg . '>' . self::getPdfCell($row, $key) . '</td>';
             }
             $html .= '</tr>';
         }
@@ -471,9 +475,6 @@ final class ProjectTree extends CommonGLPI
         if ($key === 'state' && $text !== '' && $row['state_color'] !== '') {
             // Colour swatch: a shaded span (a round dot is not in the core PDF fonts)
             return '<span style="background-color:' . $row['state_color'] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $text;
-        }
-        if ($key === 'priority' && $text !== '' && isset(self::PDF_PRIORITY_COLORS[$row['priority_level'] ?? 0])) {
-            return '<span style="background-color:' . self::PDF_PRIORITY_COLORS[$row['priority_level']] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $text;
         }
         if ($key === 'end' && $row['is_late']) {
             return '<span style="color:#d63939;font-weight:bold;">' . $text . '</span>';
