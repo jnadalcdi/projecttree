@@ -1,7 +1,7 @@
 # Project Tree plugin for GLPI - Spanish translation
 msgid ""
 msgstr ""
-"Project-Id-Version: projecttree 0.6.1\n"
+"Project-Id-Version: projecttree 0.6.2\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"

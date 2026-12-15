@@ -333,17 +333,16 @@ final class ProjectTree extends CommonGLPI
             count($rows),
             $title,
         );
-        [$intro, $blocks] = self::getPdfHtml($rows, $total, $ids !== null, $columns);
+        [$intro, $head, $open, $branches] = self::getPdfHtml($rows, $total, $ids !== null, $columns);
         $pdf->writeHTML($intro, true, false, true);
 
-        // One page per main project with its whole branch (a branch longer
-        // than a page goes on over the next ones)
-        foreach ($blocks as $index => $block) {
+        // Each main project on a new page; a project with its subprojects is
+        // not split between pages unless it is longer than a page
+        foreach ($branches as $index => $items) {
             if ($index > 0) {
                 $pdf->AddPage();
             }
-            $pdf->writeHTML($block, true, false, true);
-            $pdf->forgetTableHeader();
+            $pdf->writeBranch($items, $head, $open);
         }
 
         $filename = sprintf('project-tree-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
@@ -360,8 +359,9 @@ final class ProjectTree extends CommonGLPI
      *
      * @param list<array<string, mixed>> $rows
      * @param list<string>|null $wanted columns to print, null for the default ones
-     * @return array{0: string, 1: list<string>} intro, then one table per main
-     *                                          project with its branch
+     * @return array{0: string, 1: string, 2: string, 3: list<list<array{depth: int, html: string}>>}
+     *         intro, opening of the table with and without header, then the
+     *         rows of each main project with its branch
      */
     private static function getPdfHtml(array $rows, int $total, bool $is_selection, ?array $wanted = null): array
     {
@@ -378,7 +378,7 @@ final class ProjectTree extends CommonGLPI
         $html .= '</p>';
 
         if ($rows === []) {
-            return [$html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>', []];
+            return [$html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>', '', '', []];
         }
 
         // Columns as on screen (known ones only, in the usual order)
@@ -397,9 +397,9 @@ final class ProjectTree extends CommonGLPI
         }
         $name_width = 100 - array_sum($width);
 
-        // Same header on every block (and repeated if a block is split)
-        $head = '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">'
-            . '<thead><tr style="background-color:#dee2e6;font-weight:bold;">'
+        // Header at the top of every page
+        $open = '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">';
+        $head = $open . '<thead><tr style="background-color:#dee2e6;font-weight:bold;">'
             . '<th width="' . $name_width . '%">' . $e(__('Project', 'projecttree')) . '</th>';
         foreach ($columns as $key => $column) {
             $head .= '<th width="' . $width[$key] . '%">' . $e($column['label']) . '</th>';
@@ -415,25 +415,26 @@ final class ProjectTree extends CommonGLPI
             $groups[array_key_last($groups)][] = $row;
         }
 
-        $blocks = [];
+        $branches = [];
         foreach ($groups as $group) {
-            $blocks[] = $head . self::getPdfRows($group, $columns, $width, $name_width) . '</tbody></table>';
+            $branches[] = self::getPdfRows($group, $columns, $width, $name_width);
         }
 
-        return [$html, $blocks];
+        return [$html, $head, $open . '<tbody>', $branches];
     }
 
     /**
-     * Rows of a block of the PDF table.
+     * Rows of the PDF table, with their depth.
      *
      * @param list<array<string, mixed>> $rows
      * @param array<string, array{label: string, default: bool, pdf: int}> $columns
      * @param array<string, int> $width
+     * @return list<array{depth: int, html: string}>
      */
-    private static function getPdfRows(array $rows, array $columns, array $width, int $name_width): string
+    private static function getPdfRows(array $rows, array $columns, array $width, int $name_width): array
     {
-        $e    = static fn(mixed $text): string => htmlescape((string) $text);
-        $html = '';
+        $e     = static fn(mixed $text): string => htmlescape((string) $text);
+        $items = [];
         foreach ($rows as $row) {
             $depth = (int) $row['depth'];
             // Indentation and a marker for subprojects; parents in bold, roots shaded
@@ -446,7 +447,7 @@ final class ProjectTree extends CommonGLPI
 
             $style = $depth === 0 ? ' style="background-color:#f1f3f5;"' : '';
             // No nobr="true" on rows: TCPDF would open transactions of its own for them
-            $html .= '<tr' . $style . '>';
+            $html = '<tr' . $style . '>';
             $html .= '<td width="' . $name_width . '%">' . $name . '</td>';
             foreach (array_keys($columns) as $key) {
                 $align = $key === 'progress' ? ' align="right"' : '';
@@ -457,9 +458,10 @@ final class ProjectTree extends CommonGLPI
                 $html .= '<td width="' . $width[$key] . '%"' . $align . $bg . '>' . self::getPdfCell($row, $key) . '</td>';
             }
             $html .= '</tr>';
+            $items[] = ['depth' => $depth, 'html' => $html];
         }
 
-        return $html;
+        return $items;
     }
 
     /**

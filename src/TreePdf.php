@@ -44,9 +44,93 @@ use GLPIPDF;
  */
 final class TreePdf extends GLPIPDF
 {
+    /** Last page where the table header was printed */
+    private int $headed_page = 0;
+
     public function forgetTableHeader(): void
     {
         $this->thead        = '';
         $this->theadMargins = [];
+    }
+
+    /**
+     * A project with its whole branch, kept on one page: when it does not fit
+     * in what is left, it starts the next one. A branch longer than a page is
+     * written as the project, then each subproject with its own branch, kept
+     * whole the same way. Each page starts with the table header.
+     *
+     * @param list<array{depth: int, html: string}> $items table rows, the project first
+     * @param string $head opening of a table with its header, up to <tbody>
+     * @param string $open opening of a table without header, up to <tbody>
+     */
+    public function writeBranch(array $items, string $head, string $open): void
+    {
+        $with_head = $this->getPage() !== $this->headed_page;
+        $html      = self::table($items, $with_head ? $head : $open);
+        if (count($items) === 1 || $this->fits($html, false)) {
+            $this->writeTable($html, $with_head);
+            return;
+        }
+
+        $html = self::table($items, $head);
+        if ($this->fits($html, true)) {
+            $this->AddPage();
+            $this->writeTable($html, true);
+            return;
+        }
+
+        $this->writeBranch([$items[0]], $head, $open);
+        $depth = $items[0]['depth'] + 1;
+        $child = [];
+        foreach (array_slice($items, 1) as $item) {
+            if ($item['depth'] === $depth && $child !== []) {
+                $this->writeBranch($child, $head, $open);
+                $child = [];
+            }
+            $child[] = $item;
+        }
+        if ($child !== []) {
+            $this->writeBranch($child, $head, $open);
+        }
+    }
+
+    /**
+     * @param list<array{depth: int, html: string}> $items
+     */
+    private static function table(array $items, string $open): string
+    {
+        return $open . implode('', array_column($items, 'html')) . '</tbody></table>';
+    }
+
+    private function writeTable(string $html, bool $with_head): void
+    {
+        $page = $this->getPage();
+        $this->writeHTML($html, false, false, true);
+        $this->forgetTableHeader();
+        if ($with_head) {
+            $this->headed_page = $page;
+        }
+    }
+
+    /**
+     * Whether some HTML fits in what is left of the page (or on a new page),
+     * measured by writing it on a throwaway copy. TCPDF transactions are not
+     * used: writeHTML() opens its own (table headers), which commits an outer
+     * one and leaves its rollback doing nothing.
+     */
+    private function fits(string $html, bool $new_page): bool
+    {
+        $probe = clone $this;
+        if ($new_page) {
+            $probe->AddPage();
+        }
+        $page = $probe->getPage();
+        $probe->writeHTML($html, false, false, true);
+        $fits = $probe->getPage() === $page;
+        // Same cleanup as TCPDF's commitTransaction(): keep the shared cache files
+        $probe->_destroy(true, true);
+        $probe->file_id = null;
+
+        return $fits;
     }
 }
