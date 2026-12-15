@@ -439,7 +439,9 @@ final class ProjectTree extends CommonGLPI
             }
 
             $style = $depth === 0 ? ' style="background-color:#f1f3f5;"' : '';
-            $html .= '<tr nobr="true"' . $style . '>';
+            // No nobr="true" on rows: TCPDF implements it with a transaction of
+            // its own, which would commit the one keeping the block whole
+            $html .= '<tr' . $style . '>';
             $html .= '<td width="' . $name_width . '%">' . $name . '</td>';
             foreach (array_keys($columns) as $key) {
                 $align = $key === 'progress' ? ' align="right"' : '';
