@@ -144,6 +144,52 @@
         tree.querySelector('.projecttree-no-match')?.classList.toggle('d-none', visibleCount > 0 || rows.length === 0);
     };
 
+    // ---- Columns: shown or hidden, remembered by the browser (page and tab alike) ----
+    const COLUMNS_KEY = `${STORAGE_PREFIX}columns`;
+    const columnBoxes = (tree) => Array.from(tree.querySelectorAll('[data-projecttree-col]'));
+
+    const applyColumns = (tree) => {
+        columnBoxes(tree).forEach((box) => {
+            tree.querySelectorAll(`[data-col="${box.dataset.projecttreeCol}"]`).forEach((cell) => {
+                cell.classList.toggle('projecttree-col-hidden', !box.checked);
+            });
+        });
+    };
+
+    const saveColumns = (tree) => {
+        let state = {};
+        try {
+            state = JSON.parse(window.localStorage.getItem(COLUMNS_KEY) || '{}') || {};
+        } catch (e) {
+            state = {};
+        }
+        // Merged: a column missing from this tree (entity) keeps its saved choice
+        columnBoxes(tree).forEach((box) => { state[box.dataset.projecttreeCol] = box.checked; });
+        try {
+            window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(state));
+        } catch (e) {
+            // Not remembered
+        }
+    };
+
+    const restoreColumns = (tree) => {
+        let state = null;
+        try {
+            state = JSON.parse(window.localStorage.getItem(COLUMNS_KEY) || 'null');
+        } catch (e) {
+            state = null;
+        }
+        if (state !== null && typeof state === 'object') {
+            columnBoxes(tree).forEach((box) => {
+                // A column not chosen yet (new in the plugin) keeps its default
+                if (typeof state[box.dataset.projecttreeCol] === 'boolean') {
+                    box.checked = state[box.dataset.projecttreeCol];
+                }
+            });
+        }
+        applyColumns(tree);
+    };
+
     const init = (tree) => {
         if (tree.dataset.projecttreeReady === '1') {
             return;
@@ -158,6 +204,7 @@
             }
         });
         restore(tree);
+        restoreColumns(tree);
         render(tree);
     };
 
@@ -205,6 +252,13 @@
             }
             render(tree);
             save(tree);
+            return;
+        }
+
+        if (target.closest('[data-projecttree-cols-reset]')) {
+            columnBoxes(tree).forEach((box) => { box.checked = box.dataset.default === '1'; });
+            applyColumns(tree);
+            saveColumns(tree);
             return;
         }
 
@@ -371,6 +425,11 @@
         const rows = rowsOf(tree);
         const shown = rows.filter((row) => !row.classList.contains('d-none')).map((row) => row.dataset.id);
         const url = new URL(link.href, window.location.href);
+        // Columns as on screen
+        url.searchParams.set('cols', columnBoxes(tree)
+            .filter((box) => box.checked)
+            .map((box) => box.dataset.projecttreeCol)
+            .join(','));
         // The tab of a project holds only its family: always send its rows
         if (shown.length < rows.length || tree.classList.contains('projecttree-compact')) {
             url.searchParams.set('ids', shown.join(','));
@@ -390,6 +449,12 @@
 
     document.addEventListener('change', (event) => {
         const target = event.target;
+        if (target instanceof HTMLInputElement && target.matches('[data-projecttree-col]')) {
+            const tree = target.closest(TREE);
+            applyColumns(tree);
+            saveColumns(tree);
+            return;
+        }
         if (target instanceof HTMLInputElement && target.matches('[data-projecttree-hide-finished]')) {
             const tree = target.closest(TREE);
             render(tree);

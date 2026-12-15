@@ -51,6 +51,29 @@
       {% if rows is not empty %}
          <div class="dropdown">
             <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside" aria-expanded="false" title="{{ __('Show or hide columns', 'projecttree') }}">
+               <i class="ti ti-columns"></i>
+               <span class="d-none d-md-inline ms-1">{{ __('Columns', 'projecttree') }}</span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end projecttree-columns-menu">
+               {% for key, column in columns %}
+                  <label class="dropdown-item">
+                     <input type="checkbox" class="form-check-input m-0 me-2" data-projecttree-col="{{ key }}"
+                            data-default="{{ column.default ? 1 : 0 }}" {{ column.default ? 'checked' : '' }}>
+                     {{ column.label }}
+                  </label>
+               {% endfor %}
+               <div class="dropdown-divider"></div>
+               <button type="button" class="dropdown-item" data-projecttree-cols-reset>
+                  <i class="ti ti-restore me-2"></i>{{ __('Default columns', 'projecttree') }}
+               </button>
+            </div>
+         </div>
+      {% endif %}
+
+      {% if rows is not empty %}
+         <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
                     aria-expanded="false" title="{{ __('Print what is shown (search, hidden finished and folded branches)', 'projecttree') }}">
                <i class="ti ti-printer"></i>
                <span class="d-none d-md-inline ms-1">{{ __('Print', 'projecttree') }}</span>
@@ -101,16 +124,11 @@
             <thead>
                <tr>
                   <th>{{ __('Project', 'projecttree') }}</th>
-                  <th>{{ __('Code', 'projecttree') }}</th>
-                  <th>{{ __('Status', 'projecttree') }}</th>
-                  <th>{{ __('Priority', 'projecttree') }}</th>
-                  <th>{{ __('Manager', 'projecttree') }}</th>
-                  <th class="projecttree-col-progress">{{ __('Progress', 'projecttree') }}</th>
-                  <th>{{ __('Planned start', 'projecttree') }}</th>
-                  <th>{{ __('Planned end', 'projecttree') }}</th>
-                  {% if show_entity %}
-                     <th>{{ __('Entity', 'projecttree') }}</th>
-                  {% endif %}
+                  {% for key, column in columns %}
+                     <th data-col="{{ key }}" class="{{ key == 'progress' ? 'projecttree-col-progress' : '' }} {{ column.default ? '' : 'projecttree-col-hidden' }}">
+                        {{ column.label }}
+                     </th>
+                  {% endfor %}
                </tr>
             </thead>
             <tbody>
@@ -160,49 +178,47 @@
                            {% endif %}
                         </div>
                      </td>
-                     <td class="text-muted">{{ row.code }}</td>
-                     <td>
-                        {% if row.state is not empty %}
-                           <span class="projecttree-state">
-                              {% if row.state_color is not empty %}
-                                 <span class="projecttree-dot" data-projecttree-color="{{ row.state_color }}"></span>
+                     {% for key, column in columns %}
+                        {% set hidden = column.default ? '' : 'projecttree-col-hidden' %}
+                        {% if key == 'state' or key == 'priority' %}
+                           {% set color = key == 'state' ? row.state_color : row.priority_color %}
+                           <td data-col="{{ key }}" class="{{ hidden }}">
+                              {% if row[key] is not empty %}
+                                 <span class="projecttree-state">
+                                    {% if color is not empty %}
+                                       <span class="projecttree-dot" data-projecttree-color="{{ color }}"></span>
+                                    {% endif %}
+                                    {{ row[key] }}
+                                 </span>
                               {% endif %}
-                              {{ row.state }}
-                           </span>
-                        {% endif %}
-                     </td>
-                     <td>
-                        {% if row.priority is not empty %}
-                           <span class="projecttree-state">
-                              {% if row.priority_color is not empty %}
-                                 <span class="projecttree-dot" data-projecttree-color="{{ row.priority_color }}"></span>
+                           </td>
+                        {% elseif key == 'progress' %}
+                           <td data-col="{{ key }}" class="projecttree-col-progress {{ hidden }}">
+                              <div class="projecttree-progress-wrap" title="{{ row.percent }}%">
+                                 <progress class="projecttree-progress {{ row.percent >= 100 ? 'is-done' : '' }}"
+                                           value="{{ row.percent }}" max="100">{{ row.percent }}%</progress>
+                                 <span class="projecttree-percent">{{ row.percent }}%</span>
+                              </div>
+                           </td>
+                        {% elseif key == 'end' %}
+                           <td data-col="{{ key }}" class="text-nowrap {{ row.is_late ? 'projecttree-late' : '' }} {{ hidden }}">
+                              {% if row.is_late %}
+                                 <i class="ti ti-alert-triangle" title="{{ __('Late', 'projecttree') }}"></i>
                               {% endif %}
-                              {{ row.priority }}
-                           </span>
+                              {{ row.end }}
+                           </td>
+                        {% elseif key in ['start', 'real_start', 'real_end', 'date_mod'] %}
+                           <td data-col="{{ key }}" class="text-nowrap {{ hidden }}">{{ row[key] }}</td>
+                        {% elseif key in ['code', 'entity', 'type'] %}
+                           <td data-col="{{ key }}" class="text-muted {{ hidden }}">{{ row[key] }}</td>
+                        {% else %}
+                           <td data-col="{{ key }}" class="{{ hidden }}">{{ row[key] }}</td>
                         {% endif %}
-                     </td>
-                     <td>{{ row.manager }}</td>
-                     <td class="projecttree-col-progress">
-                        <div class="projecttree-progress-wrap" title="{{ row.percent }}%">
-                           <progress class="projecttree-progress {{ row.percent >= 100 ? 'is-done' : '' }}"
-                                     value="{{ row.percent }}" max="100">{{ row.percent }}%</progress>
-                           <span class="projecttree-percent">{{ row.percent }}%</span>
-                        </div>
-                     </td>
-                     <td class="text-nowrap">{{ row.start }}</td>
-                     <td class="text-nowrap {{ row.is_late ? 'projecttree-late' : '' }}">
-                        {% if row.is_late %}
-                           <i class="ti ti-alert-triangle" title="{{ __('Late', 'projecttree') }}"></i>
-                        {% endif %}
-                        {{ row.end }}
-                     </td>
-                     {% if show_entity %}
-                        <td class="text-muted">{{ row.entity }}</td>
-                     {% endif %}
+                     {% endfor %}
                   </tr>
                {% endfor %}
                <tr class="projecttree-no-match d-none">
-                  <td colspan="{{ show_entity ? 9 : 8 }}" class="text-center text-muted py-4">
+                  <td colspan="{{ columns|length + 1 }}" class="text-center text-muted py-4">
                      {{ __('No project matches the search', 'projecttree') }}
                   </td>
                </tr>

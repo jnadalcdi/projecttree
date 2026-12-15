@@ -39,7 +39,7 @@ if (!ProjectTree::canView()) {
     throw new AccessDeniedHttpException();
 }
 
-// PDF report: ?export=pdf[&ids=1,2,3][&format=A4|A3][&orientation=L|P]
+// PDF report: ?export=pdf[&ids=1,2,3][&cols=code,state,...][&format=A4|A3][&orientation=L|P]
 // ids = the projects seen on screen; checked again against what the user may see
 if (($_GET['export'] ?? '') === 'pdf') {
     $ids = null;
@@ -50,10 +50,16 @@ if (($_GET['export'] ?? '') === 'pdf') {
         )));
     }
 
+    // Columns shown on screen (unknown names are ignored)
+    $columns = isset($_GET['cols']) && is_string($_GET['cols'])
+        ? array_values(array_filter(explode(',', $_GET['cols']), static fn(string $col): bool => $col !== ''))
+        : null;
+
     return ProjectTree::getPdfResponse(
         $ids,
         is_string($_GET['format'] ?? null) ? $_GET['format'] : 'A4',
         is_string($_GET['orientation'] ?? null) ? $_GET['orientation'] : 'L',
+        $columns,
     );
 }
 

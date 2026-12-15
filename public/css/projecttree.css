@@ -234,3 +234,12 @@ tr.projecttree-drop-target {
     opacity: 0.4;
     pointer-events: none;
 }
+
+/* Columns */
+.projecttree-table .projecttree-col-hidden {
+    display: none;
+}
+
+.projecttree-columns-menu .dropdown-item {
+    cursor: pointer;
+}

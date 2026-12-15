@@ -1,7 +1,7 @@
 # Project Tree plugin for GLPI - Spanish translation
 msgid ""
 msgstr ""
-"Project-Id-Version: projecttree 0.4.0\n"
+"Project-Id-Version: projecttree 0.5.0\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -120,3 +120,24 @@ msgstr "El nuevo proyecto padre no es válido."
 
 msgid "A project cannot be moved inside one of its own subprojects."
 msgstr "Un proyecto no se puede mover dentro de uno de sus propios subproyectos."
+
+msgid "Columns"
+msgstr "Columnas"
+
+msgid "Show or hide columns"
+msgstr "Mostrar u ocultar columnas"
+
+msgid "Default columns"
+msgstr "Columnas por defecto"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Real start"
+msgstr "Inicio real"
+
+msgid "Real end"
+msgstr "Fin real"
+
+msgid "Last update"
+msgstr "Última modificación"

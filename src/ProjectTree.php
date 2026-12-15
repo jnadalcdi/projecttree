@@ -171,7 +171,7 @@ final class ProjectTree extends CommonGLPI
             'rows'        => $rows,
             'compact'     => $options['compact'],
             'storage_key' => $options['storage_key'],
-            'show_entity' => Session::isMultiEntitiesMode(),
+            'columns'     => self::getColumns(),
             'list_url'    => Project::getSearchURL(),
             'pdf_url'     => self::getSearchURL() . '?export=pdf',
             // Drag and drop only for who may change projects (each move is checked again)
@@ -180,6 +180,33 @@ final class ProjectTree extends CommonGLPI
             'create_url'  => Project::getFormURL(),
             'title'       => self::getTypeName(),
         ]);
+    }
+
+    /**
+     * Columns the user can show or hide (the project name is always shown),
+     * in display order: label, shown by default, width weight in the PDF.
+     *
+     * @return array<string, array{label: string, default: bool, pdf: int}>
+     */
+    public static function getColumns(): array
+    {
+        $columns = [
+            'code'       => ['label' => __('Code', 'projecttree'), 'default' => true, 'pdf' => 8],
+            'type'       => ['label' => __('Type', 'projecttree'), 'default' => false, 'pdf' => 9],
+            'state'      => ['label' => __('Status', 'projecttree'), 'default' => true, 'pdf' => 10],
+            'priority'   => ['label' => __('Priority', 'projecttree'), 'default' => true, 'pdf' => 8],
+            'manager'    => ['label' => __('Manager', 'projecttree'), 'default' => true, 'pdf' => 12],
+            'progress'   => ['label' => __('Progress', 'projecttree'), 'default' => true, 'pdf' => 6],
+            'start'      => ['label' => __('Planned start', 'projecttree'), 'default' => true, 'pdf' => 8],
+            'end'        => ['label' => __('Planned end', 'projecttree'), 'default' => true, 'pdf' => 8],
+            'real_start' => ['label' => __('Real start', 'projecttree'), 'default' => false, 'pdf' => 8],
+            'real_end'   => ['label' => __('Real end', 'projecttree'), 'default' => false, 'pdf' => 8],
+            'date_mod'   => ['label' => __('Last update', 'projecttree'), 'default' => false, 'pdf' => 9],
+        ];
+        if (Session::isMultiEntitiesMode()) {
+            $columns['entity'] = ['label' => __('Entity', 'projecttree'), 'default' => true, 'pdf' => 10];
+        }
+        return $columns;
     }
 
     /**
@@ -259,8 +286,9 @@ final class ProjectTree extends CommonGLPI
      * @param list<int>|null $ids projects to print (what the user sees on
      *                            screen), null for the whole tree. Only
      *                            projects the user may see are printed.
+     * @param list<string>|null $columns columns shown on screen, null for the default ones
      */
-    public static function getPdfResponse(?array $ids, string $format, string $orientation): Response
+    public static function getPdfResponse(?array $ids, string $format, string $orientation, ?array $columns = null): Response
     {
         $format      = in_array($format, self::PDF_FORMATS, true) ? $format : 'A4';
         $orientation = in_array($orientation, self::PDF_ORIENTATIONS, true) ? $orientation : 'L';
@@ -284,7 +312,7 @@ final class ProjectTree extends CommonGLPI
             count($rows),
             $title,
         );
-        $pdf->writeHTML(self::getPdfHtml($rows, $total, $ids !== null), true, false, true);
+        $pdf->writeHTML(self::getPdfHtml($rows, $total, $ids !== null, $columns), true, false, true);
 
         $filename = sprintf('project-tree-%s-%s.pdf', date('Y-m-d'), strtolower($format . $orientation));
 
@@ -299,11 +327,11 @@ final class ProjectTree extends CommonGLPI
      * Table of the PDF (TCPDF HTML: inline styles, no CSS classes).
      *
      * @param list<array<string, mixed>> $rows
+     * @param list<string>|null $wanted columns to print, null for the default ones
      */
-    private static function getPdfHtml(array $rows, int $total, bool $is_selection): string
+    private static function getPdfHtml(array $rows, int $total, bool $is_selection, ?array $wanted = null): string
     {
-        $show_entity = Session::isMultiEntitiesMode();
-        $e           = static fn(mixed $text): string => htmlescape((string) $text);
+        $e = static fn(mixed $text): string => htmlescape((string) $text);
 
         $html = '<p>' . $e(sprintf(__('Printed on %s', 'projecttree'), Html::convDateTime(date('Y-m-d H:i:s'))));
         if ($is_selection) {
@@ -319,71 +347,70 @@ final class ProjectTree extends CommonGLPI
             return $html . '<p>' . $e(__('No project to show', 'projecttree')) . '</p>';
         }
 
-        $columns = [
-            [__('Project', 'projecttree'), 30],
-            [__('Code', 'projecttree'), 8],
-            [__('Status', 'projecttree'), 10],
-            [__('Priority', 'projecttree'), 8],
-            [__('Manager', 'projecttree'), 12],
-            [__('Progress', 'projecttree'), 6],
-            [__('Planned start', 'projecttree'), 8],
-            [__('Planned end', 'projecttree'), 8],
-        ];
-        if ($show_entity) {
-            $columns[] = [__('Entity', 'projecttree'), 10];
+        // Columns as on screen (known ones only, in the usual order)
+        $columns = array_filter(
+            self::getColumns(),
+            static fn(array $column, string $key): bool => $wanted === null ? $column['default'] : in_array($key, $wanted, true),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        // Widths in % of the page: the project name keeps at least 30 %
+        $sum   = array_sum(array_column($columns, 'pdf'));
+        $scale = $sum > 70 ? 70 / $sum : 1;
+        $width = [];
+        foreach ($columns as $key => $column) {
+            $width[$key] = (int) floor($column['pdf'] * $scale);
         }
-        // Widths in % of the page, the project name takes what is left
-        $columns[0][1] = 100 - array_sum(array_column(array_slice($columns, 1), 1));
+        $name_width = 100 - array_sum($width);
 
         $html .= '<table border="1" cellpadding="3" cellspacing="0" style="border-color:#c8cdd3;">';
         $html .= '<thead><tr style="background-color:#dee2e6;font-weight:bold;">';
-        foreach ($columns as [$label, $width]) {
-            $html .= '<th width="' . $width . '%">' . $e($label) . '</th>';
+        $html .= '<th width="' . $name_width . '%">' . $e(__('Project', 'projecttree')) . '</th>';
+        foreach ($columns as $key => $column) {
+            $html .= '<th width="' . $width[$key] . '%">' . $e($column['label']) . '</th>';
         }
         $html .= '</tr></thead><tbody>';
 
         foreach ($rows as $row) {
-            $depth  = (int) $row['depth'];
-            $parent = (int) $row['children'] > 0;
+            $depth = (int) $row['depth'];
             // Indentation and a marker for subprojects; parents in bold, roots shaded
-            $indent = str_repeat('&nbsp;', 5 * $depth) . ($depth > 0 ? '&gt;&nbsp;' : '');
-            $name   = $e($row['name']);
-            if ($parent) {
-                $name = '<b>' . $name . '</b> <span style="color:#667382;">(' . (int) $row['descendants'] . ')</span>';
-            }
-            $state = $e($row['state']);
-            if ($row['state_color'] !== '' && $state !== '') {
-                // Colour swatch: a shaded span (a round dot is not in the core PDF fonts)
-                $state = '<span style="background-color:' . $row['state_color'] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $state;
-            }
-            $end = $e($row['end']);
-            if ($row['is_late']) {
-                $end = '<span style="color:#d63939;font-weight:bold;">' . $end . '</span>';
-            }
-
-            $cells = [
-                $indent . $name,
-                $e($row['code']),
-                $state,
-                $e($row['priority']),
-                $e($row['manager']),
-                (int) $row['percent'] . '%',
-                $e($row['start']),
-                $end,
-            ];
-            if ($show_entity) {
-                $cells[] = $e($row['entity']);
+            $name = str_repeat('&nbsp;', 5 * $depth) . ($depth > 0 ? '&gt;&nbsp;' : '');
+            if ((int) $row['children'] > 0) {
+                $name .= '<b>' . $e($row['name']) . '</b> <span style="color:#667382;">(' . (int) $row['descendants'] . ')</span>';
+            } else {
+                $name .= $e($row['name']);
             }
 
             $style = $depth === 0 ? ' style="background-color:#f1f3f5;"' : '';
             $html .= '<tr nobr="true"' . $style . '>';
-            foreach ($cells as $i => $cell) {
-                $html .= '<td width="' . $columns[$i][1] . '%"' . ($i === 5 ? ' align="right"' : '') . '>' . $cell . '</td>';
+            $html .= '<td width="' . $name_width . '%">' . $name . '</td>';
+            foreach (array_keys($columns) as $key) {
+                $align = $key === 'progress' ? ' align="right"' : '';
+                $html .= '<td width="' . $width[$key] . '%"' . $align . '>' . self::getPdfCell($row, $key) . '</td>';
             }
             $html .= '</tr>';
         }
 
         return $html . '</tbody></table>';
+    }
+
+    /**
+     * One cell of the PDF table, as HTML.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function getPdfCell(array $row, string $key): string
+    {
+        $text = htmlescape($key === 'progress' ? $row['percent'] . '%' : (string) ($row[$key] ?? ''));
+
+        if ($key === 'state' && $text !== '' && $row['state_color'] !== '') {
+            // Colour swatch: a shaded span (a round dot is not in the core PDF fonts)
+            return '<span style="background-color:' . $row['state_color'] . ';">&nbsp;&nbsp;&nbsp;</span>&nbsp;' . $text;
+        }
+        if ($key === 'end' && $row['is_late']) {
+            return '<span style="color:#d63939;font-weight:bold;">' . $text . '</span>';
+        }
+        return $text;
     }
 
     /**
@@ -411,9 +438,13 @@ final class ProjectTree extends CommonGLPI
                 "$table.plan_start_date",
                 "$table.plan_end_date",
                 "$table.users_id",
+                "$table.real_start_date",
+                "$table.real_end_date",
+                "$table.date_mod",
                 "$states.name AS state_name",
                 "$states.color AS state_color",
                 "$states.is_finished AS is_finished",
+                'glpi_projecttypes.name AS type_name',
             ],
             'DISTINCT'  => true,
             'FROM'      => $table,
@@ -422,6 +453,12 @@ final class ProjectTree extends CommonGLPI
                     'ON' => [
                         $states => 'id',
                         $table  => 'projectstates_id',
+                    ],
+                ],
+                'glpi_projecttypes' => [
+                    'ON' => [
+                        'glpi_projecttypes' => 'id',
+                        $table              => 'projecttypes_id',
                     ],
                 ],
             ],
@@ -587,6 +624,10 @@ final class ProjectTree extends CommonGLPI
             'end'            => Html::convDate($end) ?? '',
             'is_late'        => !$is_finished && $percent < 100 && is_string($end) && $end !== '' && strtotime($end) < time(),
             'entity'         => $entities[$entity_id],
+            'type'           => (string) ($project['type_name'] ?? ''),
+            'real_start'     => Html::convDate($project['real_start_date'] ?? null) ?? '',
+            'real_end'       => Html::convDate($project['real_end_date'] ?? null) ?? '',
+            'date_mod'       => Html::convDateTime($project['date_mod'] ?? null) ?? '',
             'children'       => 0,
             'descendants'    => 0,
         ];
@@ -616,7 +657,8 @@ final class ProjectTree extends CommonGLPI
                 'WHERE'  => ['id' => $ids],
             ]) as $user
         ) {
-            $full = trim(((string) ($user['realname'] ?? '')) . ' ' . ((string) ($user['firstname'] ?? '')));
+            // First name, then last name
+            $full = trim(((string) ($user['firstname'] ?? '')) . ' ' . ((string) ($user['realname'] ?? '')));
             $names[(int) $user['id']] = $full !== '' ? $full : (string) ($user['name'] ?? '');
         }
         return $names;
